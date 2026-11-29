@@ -15,8 +15,9 @@ Complete Guide to Rooting Tonal V1 (`tonal-freedom`), Blocking OTA Updates, and 
 * **Micro-USB Data Cable** (verify it passes data, not just power) \+ **Phillips screwdriver / hex key** for the Tonal top/back service access panel.  
 * **Files downloaded to your laptop:**  
   * `mtkclient` repository  
-  * `sedwardsnowden-hub/tonal-freedom` repository scripts  
-  * **Magisk v27.0 APK** (`Magisk-v27.0.apk`)  
+  * [`sedwardsnowden-hub/tonal-freedom`](https://github.com/sedwardsnowden-hub/tonal-freedom) repository (its `GUIDE.md` is the upstream teardown + root walkthrough this runbook follows)  
+  * [`voided404/MagiskScripts`](https://github.com/voided404/MagiskScripts) `patcher.sh` (the boot-image patcher the upstream guide uses; downloads Magisk v27.0 itself if absent)  
+  * **Magisk v27.0 APK** (`Magisk-v27.0.apk`) — only needed for the manual patch route or to manage root on-device  
   * **Termux APK** (Android 5/6 legacy compatible build — bundled in `packages/device-assets/` and auto-installed by `scripts/install-device.sh`)  
   * **Swonal Native Kiosk APK** (`swonal-kiosk.apk` from [GitHub Releases](https://github.com/brombomb/swonal-ui/releases) — includes built-in GeckoView browser engine & the embedded `:53013` Companion server; Firefox/Bromite are no longer required)
 
@@ -58,7 +59,9 @@ python3 mtk.py rl ~/tonal-backup
 ## **4\. Patch `boot.bin` with Magisk v27.0**
 
 * Copy `~/tonal-backup/boot.bin` to a working copy (`cp ~/tonal-backup/boot.bin ~/boot-to-patch.img`) — never touch your original backup.  
-* Patch `boot-to-patch.img` using the `tonal-freedom` patching routine or on an Android device with Magisk v27.0 installed ("Select and Patch a File"), which outputs `magisk_patched.img`.  
+* **Recommended (matches the upstream [`tonal-freedom`](https://github.com/sedwardsnowden-hub/tonal-freedom) guide):** patch with voided404's `patcher.sh` (from [`voided404/MagiskScripts`](https://github.com/voided404/MagiskScripts)), run as root from a Debian/Ubuntu machine in a folder containing your `boot.bin` (or a copy named `boot.img`). It downloads **Magisk v27.0** if not already present, patches the image, and writes **`boot.patched.img`** plus a `start.adb.sh` helper (see Step 5). Flash `boot.patched.img` instead of `magisk_patched.img` below if you use this route. The patched image is built for `arm64-v8a` / SDK 23 and keeps dm-verity and forced encryption, so your `userdata` stays encrypted.
+  - This patched image does more than plain Magisk: at boot it injects your ADB public key (so you usually skip the on-screen "Allow USB debugging?" prompt), clears the device-owner/kiosk-launcher policy that locks the tablet into the stock app, and sets **SELinux permissive**. The upstream guide recommends restoring SELinux to enforcing once your setup is complete; Swonal's own boot scripts do not require permissive mode.
+* **Alternative (manual):** patch `boot-to-patch.img` on an Android phone with Magisk v27.0 installed ("Select and Patch a File"), which outputs `magisk_patched.img`. This installs Magisk only — it does **not** inject an ADB key or clear the kiosk lock, so expect to finish by hand (Step 5, "If the Tonal still boots into the normal Tonal app").  
 * **Patching on a Raspberry Pi 5:** its default kernel uses 16 KB memory pages and Magisk's tools crash (`Segmentation fault ./magiskboot unpack`). Add `kernel=kernel8.img` under `[all]` in `/boot/firmware/config.txt`, reboot, and check `getconf PAGESIZE` prints `4096` before patching.  
 * Re-connect in BROM mode (the same way as for the backup) and flash the patched boot image to the `boot` partition:
 
@@ -72,7 +75,7 @@ python3 mtk.py w boot ~/magisk_patched.img
 ## **5\. Boot Up, Unlock Kiosk Mode & Enable Persistent ADB**
 
 * If you used the AC-on flow (Safety Warning 3), **flip the power switch off and unplug the AC cord before opening the service door.** Unplug your laptop's micro-USB cable from the Tonal board, close and secure the service door, then plug the Tonal AC cord back in and flip the power switch on. With no `mtkclient` command waiting, the Tonal boots normally.  
-* Once booted, reconnect your laptop via USB and run the `tonal-freedom` post-root unlock script (or via `adb shell`) to install the **Magisk v27.0 APK**, strip Tonal's device-owner kiosk lock, and enable **ADB over Wi-Fi** on port `5555` (commands below).  
+* Once booted, reconnect your laptop via USB. If you patched with `patcher.sh`, run the `start.adb.sh` it generated: it exports `ADB_VENDOR_KEYS` pointing at the keypair embedded in your patched image and restarts the local ADB server, so the tablet authorizes your computer without an on-screen tap. The patched image's boot service also clears the device-owner kiosk lock and drops you to the launcher on its own. If any of that didn't happen (e.g. you used the manual Magisk route), do it by hand with the steps below — install the **Magisk v27.0 APK**, confirm the device-owner kiosk lock is gone, and enable **ADB over Wi-Fi** on port `5555`.  
 * **If the Tonal still boots into the normal Tonal app:** on at least one Tonal V1 (Android 6.0 user build) the patch's `bypass_kiosk` service never starts (`dmesg` shows `cannot setexeccon('u:r:su:s0')`), so there is no kiosk bypass and no automatic ADB key. Magisk itself is installed; finish by hand:
   1. Switch the Tonal off and on once more. On the second boot Android shows **"Allow USB debugging?"** for your computer: tick **Always allow from this computer** and tap OK.
   2. `adb install Magisk-v27.0.apk`, open Magisk on the Tonal and accept its "additional setup" (it reboots).
