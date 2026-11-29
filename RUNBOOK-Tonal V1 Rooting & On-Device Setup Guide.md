@@ -18,7 +18,7 @@ Complete Guide to Rooting Tonal V1 (`tonal-freedom`), Blocking OTA Updates, and 
   * `sedwardsnowden-hub/tonal-freedom` repository scripts  
   * **Magisk v27.0 APK** (`Magisk-v27.0.apk`)  
   * **Termux APK** (Android 5/6 legacy compatible build — bundled in `packages/device-assets/` and auto-installed by `scripts/install-device.sh`)  
-  * **Swonal Native Kiosk APK** (`swonal-kiosk.apk` from [GitHub Releases](https://github.com/brombomb/swonal-ui/releases) — includes built-in GeckoView browser engine & `:3000` embedded Companion server; Firefox/Bromite are no longer required)
+  * **Swonal Native Kiosk APK** (`swonal-kiosk.apk` from [GitHub Releases](https://github.com/brombomb/swonal-ui/releases) — includes built-in GeckoView browser engine & the embedded `:53013` Companion server; Firefox/Bromite are no longer required)
 
 # **Phase 1: Dump Partitions & Root with `mtkclient` (`tonal-freedom`)**
 
@@ -158,109 +158,87 @@ The installer also grants the Swonal Kiosk **permanent root in Magisk** (no prom
 
 # **Reference: Manual On-Device Installation (`swolectl` + `librespot` + `tonal-daemon`)**
 
-*(Use the manual steps below only if debugging or customizing the Termux/Magisk setup without `install-device.sh`.)*
+*(Use these steps only to debug or customize what `install-device.sh` does. They reproduce its layout: the daemon lives in `/data/swonal/packages/tonal-daemon`, and its boot script is `/data/adb/service.d/98-swonal-daemon.sh`. Run commands from the repo root on your laptop unless a step says otherwise.)*
 
-## **1\. Sideload Termux (Android 6 Environment)**
+## **1\. Sideload Termux & the Kiosk**
 
 ```
 adb install packages/device-assets/termux-android5-v0.119.0-beta.3.apk
 adb install path/to/swonal-kiosk.apk
+adb shell am start -n com.termux/.app.TermuxActivity   # first run bootstraps Termux; no tap needed
 ```
 
-## **2\. Install Python & `swolectl` Inside Termux on the Tonal**
+## **2\. Push `tonal-daemon` (with its bundled `swolectl`)**
 
-Open an ADB root shell into the Termux environment (or via SSH into Termux) and set up `tonal-daemon`:
-
-```
-# Inside Termux on the Tonal:
-pkg update && pkg install python rust git libffi openssl -y
-pip install git+https://github.com/d4l3k/swolectl.git fastapi uvicorn websockets bleak pyyaml
-```
-
-## **3\. Run the Read-Only `swolectl` Hardware Verification Test**
-
-First, stop the stock Tonal app so it releases `/dev/ttyACM0`, then run `swolectl` in **receive-only mode** for 5 seconds to verify your motor controller firmware is `5.2.18.0`:
+`swolectl` ships inside the repo (`packages/tonal-daemon/swolectl/`), patched for Python 3.8, so it is **not** installed from pip.
 
 ```
-su -c "am force-stop com.tonal.app"
-su -c "/data/data/com.termux/files/usr/bin/swolectl --port /dev/ttyACM0 --seconds 5"
+adb shell mkdir -p /data/local/tmp/daemon-sync
+adb push packages/tonal-daemon/src packages/tonal-daemon/swolectl \
+  packages/tonal-daemon/start-daemon.sh packages/tonal-daemon/requirements-termux-py38.txt \
+  /data/local/tmp/daemon-sync/
+adb push packages/tonal-daemon/config.example.yaml /data/local/tmp/daemon-sync/config.yaml
+adb shell "su -c 'mkdir -p /data/swonal/packages/tonal-daemon && cp -r /data/local/tmp/daemon-sync/. /data/swonal/packages/tonal-daemon/ && chown -R 0:0 /data/swonal && chmod 0600 /data/swonal/packages/tonal-daemon/config.yaml'"
 ```
 
-* **Verification:** Confirm you see incoming `0x1000` device announcement frames reporting board `501-0100_rev004` and firmware **`5.2.18.0`**.
+Edit `/data/swonal/packages/tonal-daemon/config.yaml`. For a standalone install, set `daemon.host: "127.0.0.1"`. If you keep `0.0.0.0` so a home server can reach it, set `daemon.api_token`.
 
-## **4\. Sniff Your Smart Handle MAC Addresses (30-Second Setup)**
+## **3\. Install the Python Dependencies Inside Termux**
 
-Run the handle scanner from `tonal-daemon` and click each Smart Handle button once:h  
-su \-c "/data/data/com.termux/files/usr/bin/python3 /data/local/swonal-daemon/src/ble\_handles.py \--scan-handles"
+Termux's Python on the V1 is 3.8.0. The pinned, pure-Python requirements avoid Rust and Cython builds on the device. Run them **as the Termux user**, not as root:
 
-````
+```
+TUID=$(adb shell "su -c 'stat -c %u /data/data/com.termux/files'" | tr -d '\r')
+adb shell "su $TUID -c 'PREFIX=/data/data/com.termux/files/usr HOME=/data/data/com.termux/files/home TMPDIR=/data/data/com.termux/files/usr/tmp LD_LIBRARY_PATH=/data/data/com.termux/files/usr/lib PATH=/data/data/com.termux/files/usr/bin:\$PATH \
+  pkg install -y python && pip install --upgrade \"pip<25\" wheel && pip install --no-cache-dir --no-build-isolation -r /data/swonal/packages/tonal-daemon/requirements-termux-py38.txt'"
+```
 
-Copy the reported MAC addresses and GATT characteristic UUID into `/data/local/swonal-daemon/config.yaml`.
+## **4\. Run the Read-Only `swolectl` Hardware Check**
 
-### 5. Install `librespot` for Native Spotify Audio on Tonal Speakers (Optional)
-Cross-compile or pull the static `armv7-unknown-linux-gnueabihf` (or `aarch64`) `librespot` binary, push it to `/data/local/bin/librespot`, and chmod `+x`:
-
-```bash
-adb push librespot /data/local/tmp/
-adb shell "su -c 'mv /data/local/tmp/librespot /data/local/bin/librespot && chmod 755 /data/local/bin/librespot'"
-````
-
-# **Phase 4: Auto-Start Everything on Boot via Magisk `service.d`**
-
-## **1\. Create the Magisk Boot Script**
-
-Using `adb shell`, create `/data/adb/service.d/99-swonal.sh` using `vim`:
+Release the serial port from the stock motor service and the stock Tonal app (`com.tonal.apps.machineclient2.beta`), then listen for 5 seconds without sending anything:
 
 ```
 adb shell
 su
-vim /data/adb/service.d/99-swonal.sh
+pm disable com.riptlabs.mcb.service
+am force-stop com.riptlabs.mcb.service
+am force-stop com.tonal.apps.machineclient2.beta
+export PATH=/data/data/com.termux/files/usr/bin:$PATH LD_LIBRARY_PATH=/data/data/com.termux/files/usr/lib PYTHONHOME=/data/data/com.termux/files/usr
+cd /data/swonal/packages/tonal-daemon
+python3 -c "from swolectl.cli import main; main()" --port /dev/ttyACM0 --seconds 5
 ```
 
-Paste the following script:h  
-\#\!/system/bin/sh
+* **Verification:** Look for a line like `firmware=5.2.18.0 part=... serial=...`, followed by `type=0x....` frame counts. The board only announces its firmware while it is **unpaired** (see Phase 2, step 2). If you see frame counts but no `firmware=` line, the board is already paired; the firmware you read from the stock service's logs still applies. Compare the part number with your own Phase 2 reading. The USB product string (e.g. `500-0104_004`) and the part number in the announcement are not necessarily the same, and `config.example.yaml`'s `expected_board` is only an example.
+* To give the motor back to stock Tonal afterwards, follow *Going back to stock Tonal by hand* in [SECURITY.md](SECURITY.md).
 
-# **Wait for Android boot completion**
+## **5\. Smart Handle / Bar MAC Addresses (Optional)**
 
-while \[ "\$(getprop sys.boot\_completed)" \!= "1" \]; do  
-sleep 2  
-done
+There is no built-in handle scanner. Find the MAC addresses of your Smart Handles and Bar Control Module with any BLE scanner app on your phone (press a button on each one so it advertises), then fill in the `bluetooth:` section of `config.yaml` (`handle_left_mac`, `handle_right_mac`, `bar_control_mac`, `gatt_characteristic_uuid`). The BLE listener needs `bleak`, which isn't in the Termux requirements, so without it the daemon runs without handle buttons.
 
-# **1\. Keep Wi-Fi ADB enabled on port 5555**
+## **6\. `librespot` (Optional, for Tonal Speakers)**
 
-setprop service.adb.tcp.port 5555  
-stop adbd && start adbd
+```
+adb push packages/device-assets/librespot-aarch64 /data/local/tmp/librespot
+adb shell "su -c 'mkdir -p /data/local/bin /data/local/librespot-cache && mv /data/local/tmp/librespot /data/local/bin/librespot && chown 0:0 /data/local/bin/librespot && chmod 0755 /data/local/bin/librespot'"
+```
 
-# **2\. Set USB autosuspend for the motor controller when port is closed**
+You don't start `librespot` yourself. `tonal-daemon` supervises it (`--backend pipe`, advertised as **"Tonal Speakers"**) and streams audio to the kiosk once you pair Spotify in the kiosk. `install-device.sh` also installs the ALSA config (`/data/local/alsa`), a systemless Magisk DNS module (`/data/adb/modules/swonal-dns`) and `/data/adb/service.d/99-swonal-librespot.sh`, which sets up the multicast route for Spotify Connect discovery. If you need those pieces, rerun the installer with `--skip-daemon` rather than copying them by hand.
 
-for dev in /sys/bus/usb/devices/\*; do  
-if \[ \-f "\$dev/idVendor" \] && \[ "\$(cat \$dev/idVendor)" \= "1cbe" \]; then  
-echo "auto" \> "\$dev/power/control"  
-fi  
-done
+# **Phase 4: Auto-Start on Boot via Magisk `service.d`**
 
-# **3\. Start librespot Spotify Connect receiver in background**
+The repo's `start-daemon.sh` *is* the boot script. Install it under `service.d`:
 
-/data/local/bin/librespot \--name "Tonal Gym" \--bitrate 320 \--backend rodio \> /data/local/swonal-librespot.log 2\>&1 &
+```
+adb shell "su -c 'cp /data/swonal/packages/tonal-daemon/start-daemon.sh /data/adb/service.d/98-swonal-daemon.sh && chown 0:0 /data/adb/service.d/98-swonal-daemon.sh && chmod 0700 /data/adb/service.d/98-swonal-daemon.sh'"
+adb shell "su -c 'sh /data/adb/service.d/98-swonal-daemon.sh'"   # start it now without rebooting
+```
 
-# **4\. Stop stock Tonal app by default so swonal-daemon can claim /dev/ttyACM0**
+At every boot it:
 
-am force-stop com.tonal.app  
-sleep 1
+1. keeps Wi-Fi ADB on port `5555` and restarts `adbd` once boot has completed (see *Why Wi-Fi ADB doesn't survive a reboot by itself* in Phase 1)
+2. disables and stops `com.riptlabs.mcb.service`, force-stops the stock Tonal app, and restricts `/dev/ttyACM0` to `root` (`0600`)
+3. starts `python3 -m src.main` from `/data/swonal/packages/tonal-daemon`, logging to `/data/swonal/daemon.log` (rotated at 5 MB)
 
-# **5\. Start swonal-ui hardware daemon on :8765**
+`install-device.sh` additionally installs `/data/adb/service.d/00-swonal-adbd.sh` and `/data/adb/post-fs-data.d/00-swonal-adbd.sh`, which keep Wi-Fi ADB alive and suppress the stock motor service earlier in boot. Remove all of these scripts when going back to stock (see [SECURITY.md](SECURITY.md)).
 
-export PATH="/data/data/com.termux/files/usr/bin:\$PATH"  
-export LD\_LIBRARY\_PATH="/data/data/com.termux/files/usr/lib"  
-cd /data/local/swonal-daemon  
-python3 \-m uvicorn src.main:app \--host 0.0.0.0 \--port 8765 \> /data/local/swonal-daemon.log 2\>&1 &
-
-````
-
-### 2. Make the Script Executable
-```bash
-chmod 755 /data/adb/service.d/99-swonal.sh
-````
-
-* **Verification:** Reboot the Tonal (`adb reboot`), wait 60 seconds, and visit `http://<TONAL_LAN_IP>:8765/health` from your laptop. Confirm it returns `{"status": "ok", "serial": "connected", "firmware": "5.2.18.0"}` and that `"Tonal Gym"` appears in your Spotify Connect device list.
-
+* **Verification:** Reboot (`adb reboot`), wait about 60 seconds, reconnect with `adb connect <TONAL_LAN_IP>:5555`, and run `adb forward tcp:8765 tcp:8765 && curl -s http://127.0.0.1:8765/health` on your laptop (this works even when the daemon listens only on `127.0.0.1`). Confirm it returns `"status": "ok"` and `"mock_mode": false`, and that the kiosk shows `TONAL CDC 30Hz`. If not, check `/data/swonal/daemon.log`.
