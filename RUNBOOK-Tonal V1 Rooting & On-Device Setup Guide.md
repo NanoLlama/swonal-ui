@@ -21,6 +21,21 @@ Complete Guide to Rooting Tonal V1 (`tonal-freedom`), Blocking OTA Updates, and 
   * **Termux APK** (Android 5/6 legacy compatible build — bundled in `packages/device-assets/` and auto-installed by `scripts/install-device.sh`)  
   * **Swonal Native Kiosk APK** (`swonal-kiosk.apk` from [GitHub Releases](https://github.com/brombomb/swonal-ui/releases) — includes built-in GeckoView browser engine & the embedded `:53013` Companion server; Firefox/Bromite are no longer required)
 
+## **Choosing Your Flashing Machine (x86 PC vs. Raspberry Pi, Live USB)**
+
+You can do this from a live USB on an ordinary x86 PC, from a Raspberry Pi, or from an installed Linux system. The two phases have different needs:
+
+* **Backup & flash (`mtkclient`)** is architecture-independent — it is just Python over USB, so any x86 or ARM Debian/Ubuntu works. A **live USB** ("Try Ubuntu" without installing) is fine, with two caveats:
+  * **Do not let the backup land in the live session's RAM filesystem.** The dump is ~30 GB (mostly `userdata`) and will exhaust RAM and fail. Write it to a *real mounted disk* — a second external USB drive or an internal partition — e.g. `python3 mtk.py rl /media/<you>/backupdrive/tonal-backup`. This backup is your only safety net, so it must outlive the session.
+  * A non-persistent live USB forgets your `mtkclient` install and the ADB keypair on every reboot. A **persistent** live USB (or a throwaway SSD install) avoids re-doing setup. Either way, **stop ModemManager** first (`sudo systemctl stop ModemManager`) so it doesn't grab the BROM serial port, and install mtkclient's `udev` rules.
+* **Boot-image patching (`patcher.sh`)** runs the **arm64-v8a** `magiskboot` binary *on the host*. This is the real reason the upstream guide recommends a **Raspberry Pi 4/5** (native ARM64, so it just works). On an **x86 PC** you have three options:
+  1. Install `qemu-user-static` + binfmt so x86 can transparently run the arm64 binary: `sudo apt install qemu-user-static binfmt-support`.
+  2. Skip `patcher.sh` and use the **manual patch route** in Phase 1 Step 4 (patch the `boot.bin` copy on an Android phone with Magisk v27.0), then finish the ADB/kiosk unlock by hand in Step 5.
+  3. Run only the patch step on any ARM64 machine you have.
+
+> [!TIP]
+> Simplest end-to-end: a **Raspberry Pi 4/5** does both phases natively. On a Pi **5**, apply the 4 KB page-size fix in Phase 1 Step 4 (`kernel=kernel8.img`) or `magiskboot` segfaults. Only have an x86 PC? A live USB handles backup/flash cleanly; add `qemu-user-static` for the patch, or patch the boot image on a phone instead.
+
 # **Phase 1: Dump Partitions & Root with `mtkclient` (`tonal-freedom`)**
 
 ## **1\. Power Down & Expose the MediaTek Service Port**
