@@ -92,7 +92,7 @@ You need a computer running **Linux** to do the rooting. Don't worry — you do 
 Install **Raspberry Pi OS** using the official **Raspberry Pi Imager** (download it on any computer, it walks you through it with pictures). When the Pi boots to a desktop, you're ready — skip to Phase 1.
 
 > [!NOTE]
-> If you have a Raspberry Pi **5** specifically, do the small "4 KB page-size" fix described in [RUNBOOK Phase 1, Step 4](../RUNBOOK-Tonal%20V1%20Rooting%20&%20On-Device%20Setup%20Guide.md#4-patch-bootbin-with-magisk-v270) before the patching step, or one tool will crash. It's two lines.
+> If you have a Raspberry Pi **5** specifically, you'll do a small "4 KB page-size" fix right before the patching step (it's spelled out in Phase 2, Step 2b), or one tool will crash.
 
 ### Path B — You have a regular laptop (make a "boot USB")
 You'll start the laptop from a USB stick running Ubuntu Linux, just for the setup. Your laptop's own files and system are left completely untouched.
@@ -147,11 +147,14 @@ That last block installs the rules that let your laptop see the Tonal, and switc
 > Power **off** the Tonal and **unplug the wall cord** before opening it. There are high-voltage parts inside. Only the small tablet board on the door is safe to touch.
 
 1. Turn the Tonal off and unplug it from the wall.
-2. Using your security Torx bits, remove the service panel to reach the tablet board, exactly as shown in [RUNBOOK Phase 1, Step 1](../RUNBOOK-Tonal%20V1%20Rooting%20&%20On-Device%20Setup%20Guide.md#1-power-down--expose-the-mediatek-service-port). Go slowly so you don't strip the screws.
-3. Find the **micro-USB port** on the tablet board and plug your data cable into it. Route the cable out so the panel can close without pinching it.
+2. Using your security Torx bits, remove the service panel to reach the small Android tablet board. Go **slowly** so you don't strip the screws. (The upstream [tonal-freedom GUIDE](https://github.com/sedwardsnowden-hub/tonal-freedom) has photos of exactly where the panel and screws are on a V1.)
+3. Find the **micro-USB port** on the tablet board and plug your data cable into it. Route the cable out of the cabinet so the panel can close later without pinching it.
 4. Plug the other end into your helper computer.
 
-Leave the Tonal's wall power **off** for now. (On most V1s the board only wakes up for the next step when you switch the machine on at a specific moment — the RUNBOOK's "Safety Warning 3" explains this and how to stay clear of the arms.)
+Leave the Tonal's wall power **off** for now.
+
+> [!IMPORTANT]
+> **The "switch on while it waits" trick.** On most Tonal V1s, the tablet board does **not** wake up from the USB cable alone. In the next phase you'll start a command on your computer *first*, and only **then** switch the Tonal on — the command catches the tablet in the split second it powers up. Switching the machine on also powers the motor, so before you do: close and secure the service door (with the cable routed out), fold both arms fully in, and keep your hands and body clear of the arms. Switch the Tonal **off** again as soon as each command finishes.
 
 ---
 
@@ -159,40 +162,138 @@ Leave the Tonal's wall power **off** for now. (On most V1s the board only wakes 
 
 This is the careful part. Take it one step at a time. **Nothing is permanent until you flash in Step 2 — and even then, your backup undoes it.**
 
+> [!NOTE]
+> **About `mtk.py`:** the commands below use `python3 mtk.py`, the backup/flash tool you installed in Phase 0. Run them from inside the `mtkclient` folder you downloaded (type `cd ~/mtkclient` first if you opened a fresh Terminal).
+
 ### Step 1 — Back up everything (your undo button)
-Plug in your **separate external drive**. In the Terminal, follow [RUNBOOK Phase 1, Step 3](../RUNBOOK-Tonal%20V1%20Rooting%20&%20On-Device%20Setup%20Guide.md#3-enter-brom-mode--back-up-your-stock-partitions). The key command saves the backup onto your external drive, for example:
+Plug in your **separate external drive**. First find its name by typing:
+
+```bash
+lsblk
+```
+
+Look for your drive in the list (by its size) and note where it's mounted — usually something like `/media/ubuntu/MYDRIVE`. Now start the backup, replacing `<your-drive-name>` with that name:
 
 ```bash
 python3 mtk.py rl /media/ubuntu/<your-drive-name>/tonal-backup
 ```
 
-(Replace `<your-drive-name>` with what your drive is actually called — type `lsblk` to see it.)
+- The tool will print that it is **waiting for the device**. *Now* switch the Tonal **on** (arms folded in, door closed — see the warning above). Within a few seconds it catches the tablet and starts copying. The Tonal's screen stays dark; that's normal.
+- This backup is **big (~30 GB) and slow (about 3 hours)**. Let it run. It's mostly your saved workout data.
+- If nothing happens, switch the Tonal off, wait ~10 seconds, and switch it on again while the command is still waiting.
 
-- When the tool says it's **waiting for the device**, switch the Tonal **on**. That's what wakes the board up.
-- This backup is **big (~30 GB) and slow (about 3 hours)**. Let it run. It's mostly your workout history data.
-- **Do not skip the verification** in that RUNBOOK step — it's a 2-minute check that proves your backup is good. A bad backup is worse than none, because you'll trust it.
-- Copy the finished backup folder to a **second safe place** (another drive, or your normal computer). You never want only one copy of your undo button.
+**Verify the backup is good (please don't skip — a bad backup you trust is worse than none):**
+
+```bash
+ls -lh /media/ubuntu/<your-drive-name>/tonal-backup/boot.bin
+```
+
+That file should exist and be **16 MB**. Then make checksums and copy the whole folder to a **second safe place** (another drive, or your normal computer):
+
+```bash
+cd /media/ubuntu/<your-drive-name>/tonal-backup
+sha256sum -- *.bin > SHA256SUMS
+```
 
 > [!IMPORTANT]
-> If the external drive isn't mounted, or you point the backup at the Ubuntu stick by mistake, it will fill up and fail (the stick is too small and partly lives in memory). Always back up to the big external drive.
+> Always back up to the **big external drive**, never to the Ubuntu boot stick — the stick is too small and partly lives in memory, so it will fill up and fail. And keep **two copies** of the finished backup. This folder is the only thing that can un-break your Tonal.
 
-### Step 2 — Patch and flash (the "point of no return", but reversible)
-Now you prepare a modified startup file and write it to the tablet. The exact commands are in [RUNBOOK Phase 1, Step 4](../RUNBOOK-Tonal%20V1%20Rooting%20&%20On-Device%20Setup%20Guide.md#4-patch-bootbin-with-magisk-v270). In plain terms:
+Switch the Tonal **off** now (each `mtk.py` command needs its own *start command → switch on → switch off* cycle).
 
-1. You make a **copy** of one file from your backup (`boot.bin`) — never the original.
-2. You run a patch tool on that copy. On a **Raspberry Pi** this just works. On an **x86 laptop**, first run `sudo apt install -y qemu-user-static binfmt-support`, or do this one step on a phone instead (the RUNBOOK explains both).
-3. You write the patched file onto the tablet with one command.
+### Step 2 — Patch and flash (the "point of no return" — but reversible)
+You'll now make a modified copy of one startup file and write it to the tablet. This is the step that can temporarily stop the Tonal from booting — but your backup fixes that, so stay calm.
+
+**2a. Make a working copy** of the `boot.bin` from your backup (never touch the original):
+
+```bash
+cp /media/ubuntu/<your-drive-name>/tonal-backup/boot.bin ~/boot.bin
+```
+
+**2b. Patch it.** Download the patch tool, put your copy next to it, and run it. It downloads Magisk v27.0 automatically and produces two files, `boot.patched.img` and `start.adb.sh`:
+
+```bash
+cd ~
+git clone https://github.com/voided404/MagiskScripts
+cp ~/boot.bin ~/MagiskScripts/boot.bin
+cd ~/MagiskScripts
+sudo bash patcher.sh
+```
+
+> [!NOTE]
+> **If you're on an x86 laptop** (not a Raspberry Pi), run this once *before* `patcher.sh`, or the patch tool can't run:
+> ```bash
+> sudo apt install -y qemu-user-static binfmt-support
+> ```
+> **If you're on a Raspberry Pi 5**, do the 4 KB page-size fix first: add the line `kernel=kernel8.img` under `[all]` in `/boot/firmware/config.txt`, reboot, then check that `getconf PAGESIZE` prints `4096`. Otherwise the patch tool crashes.
+>
+> **No Linux patch tool working?** You can instead patch `~/boot.bin` on an Android **phone** with the Magisk v27.0 app ("Select and Patch a File"); it produces `magisk_patched.img`. If you go this route, you'll do the "finish by hand" steps in 2d.
+
+**2c. Flash the patched file onto the tablet.** Go back to the mtkclient folder, start the write command, then switch the Tonal on when it waits:
+
+```bash
+cd ~/mtkclient
+python3 mtk.py w boot ~/MagiskScripts/boot.patched.img
+```
+
+(If you used the phone route in the note above, flash `~/magisk_patched.img` instead.) When it finishes, switch the Tonal **off**.
 
 > [!TIP]
-> If the tablet ever won't start normally after this, **don't panic** — you flash your original `boot.bin` back the same way, and it's as if nothing happened. The RUNBOOK shows the exact restore command and even suggests rehearsing it first.
+> **Your undo button, in one command.** If the Tonal ever won't start normally after flashing, just write your original back — it returns to exactly how it was:
+> ```bash
+> python3 mtk.py w boot /media/ubuntu/<your-drive-name>/tonal-backup/boot.bin
+> ```
 
-### Step 3 — Turn on Wi-Fi access
-Follow [RUNBOOK Phase 1, Step 5](../RUNBOOK-Tonal%20V1%20Rooting%20&%20On-Device%20Setup%20Guide.md#5-boot-up-unlock-kiosk-mode--enable-persistent-adb). This lets your helper computer talk to the Tonal **over Wi-Fi** instead of the cable, so you can close the cabinet. At the end you'll run a check that should print `uid=0(root)` — that word **root** means it worked.
+**2d. Close up and power on normally.** Switch the Tonal off and unplug the wall cord, unplug the USB cable from the tablet board, close and secure the service door, then plug the Tonal back in and switch it on. It should boot normally. Reconnect the USB cable between the tablet board and your computer for the next step.
+
+### Step 3 — Give your computer permission and turn on Wi-Fi access
+This lets your computer send commands to the tablet, first over USB, then over Wi-Fi so you can close everything up.
+
+**3a. Authorize your computer.** If you used the `patcher.sh` route, it already made this automatic — run the helper it created:
+
+```bash
+cd ~/MagiskScripts
+bash start.adb.sh
+```
+
+**If the Tonal still boots into the normal Tonal app** (or you used the phone-patch route), authorize by hand instead:
+1. Switch the Tonal off and on once more. On this boot the tablet shows **"Allow USB debugging?"** — tick **Always allow from this computer** and tap OK.
+2. Install the Magisk app and finish its setup:
+   ```bash
+   adb install ~/MagiskScripts/Magisk-v27.0.apk
+   ```
+   Open Magisk on the Tonal and accept its "additional setup" (it reboots).
+3. Confirm you have full access:
+   ```bash
+   adb shell su -c id
+   ```
+   Tap **Grant** on the prompt that appears on the Tonal. (If the prompt won't respond to taps, open *Magisk → Settings → Superuser* and turn **Tapjacking protection** off, grant, then turn it back on.)
+
+**3b. Turn on Wi-Fi access** so you no longer need the cable:
+
+```bash
+adb install ~/MagiskScripts/Magisk-v27.0.apk
+printf 'setprop service.adb.tcp.port 5555\nstop adbd\nsleep 2\nstart adbd\n' > wifi-adb.sh
+adb push wifi-adb.sh /data/local/tmp/wifi-adb.sh
+adb shell "su -c 'nohup sh /data/local/tmp/wifi-adb.sh >/dev/null 2>&1 &'"
+```
+
+**3c. Check it worked.** Unplug the USB cable. Find your Tonal's **IP address** in your Wi-Fi router's device list (it looks like `192.168.1.50`), then:
+
+```bash
+adb connect 192.168.1.50:5555
+adb shell "su -c id"
+```
+
+If this prints a line containing **`uid=0(root)`**, you did it — the tablet is unlocked and reachable over Wi-Fi. **Write down that IP address**; you'll use it a lot.
 
 ### Step 4 — Stop Tonal from undoing your work
-Follow [RUNBOOK Phase 2](../RUNBOOK-Tonal%20V1%20Rooting%20&%20On-Device%20Setup%20Guide.md#phase-2-freeze-tonal-ota-updates--verify-motor-firmware) to switch off Tonal's automatic updates (otherwise it could overwrite what you just did). It's a couple of copy-paste commands.
+Finally, switch off Tonal's automatic updates so it can't overwrite what you just did:
 
-Once Step 3 confirms Wi-Fi access works, you can **power off, unplug, close the cabinet, and plug the Tonal back in normally.** The rest is done over Wi-Fi. Write down your Tonal's **IP address** (it looks like `192.168.1.50`) — you'll use it a lot. Your Wi-Fi router's device list shows it, or ask the RUNBOOK.
+```bash
+adb shell "su -c 'pm disable com.innocomm.otaupdate; pm disable com.tonal.apkupdater; pm disable com.tonal.fieldservice'"
+```
+
+That's the hard part done. You can now close the cabinet (if you haven't already) — the rest happens entirely over Wi-Fi.
 
 ---
 
@@ -212,7 +313,7 @@ Now the payoff. From your helper computer's Terminal, in the folder where you do
 That's it. The installer copies Swonal and all its helper pieces onto the tablet, sets them to start automatically every time the Tonal powers on, and launches the app. You'll see progress messages ending in a "setup complete" summary.
 
 > [!NOTE]
-> Everything runs **right on the Tonal** — no separate server needed. (There's an *optional* always-on server for power users, in [RUNBOOK Phase 3 / README Step 2], but you don't need it and can add it any time later.)
+> Everything runs **right on the Tonal** — no separate server needed. (There's an *optional* always-on server for power users, covered in the main [README](../README.md), but you don't need it and can add it any time later.)
 
 **Did it work?** On the Tonal's screen you should now see the Swonal workout display. Give it a minute after the installer finishes.
 
@@ -252,12 +353,15 @@ Don't worry — almost everything here is recoverable, because you have your bac
 
 | What you see | What to do |
 |---|---|
-| The Tablet won't start after flashing | Flash your original `boot.bin` back ([RUNBOOK Phase 1, Step 4](../RUNBOOK-Tonal%20V1%20Rooting%20&%20On-Device%20Setup%20Guide.md#4-patch-bootbin-with-magisk-v270)). The Tonal returns to normal. |
-| The laptop can't "see" the Tonal over USB | Check it's a **data** cable, try another USB port, and make sure you ran the `ModemManager` line in Phase 0 B4. |
+| The tablet won't start after flashing | Flash your original back with the undo command in **Phase 2, Step 2c tip**. The Tonal returns to exactly how it was. |
+| The laptop can't "see" the Tonal over USB | Check it's a **data** cable (not power-only), try another USB port, and make sure you ran the `ModemManager` line in Phase 0 B4. |
 | The backup command fails or fills up | You pointed it at the small boot stick instead of the big external drive. Re-run it aimed at the external drive. |
-| `uid=0(root)` didn't appear | Re-read [RUNBOOK Phase 1, Step 5](../RUNBOOK-Tonal%20V1%20Rooting%20&%20On-Device%20Setup%20Guide.md#5-boot-up-unlock-kiosk-mode--enable-persistent-adb) — there's a common "finish by hand" fallback right there. |
-| The Swonal app didn't appear after install | Wait a minute, then re-run the install command; check the IP address is right. |
+| `uid=0(root)` didn't appear | Use the **"finish by hand"** steps in Phase 2, Step 3a (allow USB debugging, install Magisk, grant the prompt). |
+| The Swonal app didn't appear after install | Wait a minute, then re-run the install command; double-check the IP address is right. |
 | You want to fully undo everything | [SECURITY.md](../SECURITY.md) has the "Going back to stock Tonal by hand" steps. |
+
+> [!NOTE]
+> This guide is deliberately gentle and skips some rare edge cases. If a command behaves unexpectedly, the technical [RUNBOOK](../RUNBOOK-Tonal%20V1%20Rooting%20&%20On-Device%20Setup%20Guide.md) has the full detail and extra troubleshooting for every step here.
 
 **Still stuck?** The community is friendly — join the [Swonal Discord](https://discord.gg/hApx3nkryr) and describe what you see. Copy any red error text into your message; it helps a lot.
 
