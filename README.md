@@ -145,6 +145,7 @@ When running the optional `server-app` sync server, the built-in MCP server expo
 
 1. **Rooted Tonal V1 Tablet**: Running Android 6.0 Marshmallow with Magisk v27+ installed and active.
    - *If your device is not yet rooted, follow the step-by-step guide in [RUNBOOK-Tonal V1 Rooting & On-Device Setup Guide.md](RUNBOOK-Tonal%20V1%20Rooting%20&%20On-Device%20Setup%20Guide.md) using `mtkclient`.*
+   - *New to this and want plain-language, hand-holding instructions? Start with the [Beginner's Setup Guide](docs/BEGINNER-SETUP.md), which walks through the whole process in everyday words and links back to the RUNBOOK for exact commands.*
 2. **Wi-Fi Connection**: Connected to your home network (for Phone Companion at `http://<TONAL_IP>:53013/companion`, Nostr relays, Spotify, and ADB install).
 3. **Host Tools**: Android platform-tools (`adb`) for Standalone installation; `docker` or Node.js 22+ only needed if running the optional Sync Server or building from source.
 
