@@ -298,7 +298,15 @@ adb push wifi-adb.sh /data/local/tmp/wifi-adb.sh
 adb shell "su -c 'nohup sh /data/local/tmp/wifi-adb.sh >/dev/null 2>&1 &'"
 ```
 
-**3c. Check it worked.** Unplug the USB cable. Find your Tonal's **IP address** in your Wi-Fi router's device list (it looks like `192.168.1.50`), then:
+**3c. Check it worked.** First find your Tonal's **IP address** — easiest while USB is still connected, just ask the tablet:
+
+```bash
+adb shell ip addr show wlan0
+```
+
+Look for a line like `inet 192.168.1.50/24` — the number before the `/` (e.g. `192.168.1.50`) is your Tonal's IP. (No luck? Try `adb shell ip route` and read the `src 192.168.x.x`. Or open your router's admin page — `ip route | grep default` shows the router's address — and look under "Connected Devices"/"DHCP Clients".)
+
+Now unplug the USB cable and connect over Wi-Fi, replacing the IP with yours:
 
 ```bash
 adb connect 192.168.1.50:5555
