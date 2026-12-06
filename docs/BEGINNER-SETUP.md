@@ -315,6 +315,9 @@ adb shell "su -c id"
 
 If this prints a line containing **`uid=0(root)`**, you did it — the tablet is unlocked and reachable over Wi-Fi. **Write down that IP address**; you'll use it a lot.
 
+> [!NOTE]
+> **If `adb connect` says `Connection refused`,** the tablet isn't listening on port 5555 (this setting gets wiped by any reboot — e.g. the Magisk one earlier). With the **USB cable still plugged in**, run `adb tcpip 5555` (it should say `restarting in TCP mode port: 5555`), then retry `adb connect <your-IP>:5555`. You don't have to redo this every reboot by hand — the Phase 3 installer adds a boot script that re-enables Wi-Fi ADB automatically.
+
 ### Step 4 — Stop Tonal from undoing your work
 Finally, switch off Tonal's automatic updates so it can't overwrite what you just did:
 
