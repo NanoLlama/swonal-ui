@@ -173,7 +173,7 @@ lsblk -o NAME,SIZE,LABEL,MOUNTPOINT
 
 Find your drive by its **SIZE** and look at the last column, `MOUNTPOINT`:
 
-- If it shows a path (e.g. `/media/ubuntu/MYDRIVE`), that's your mount point — use it below.
+- If it shows a path (for example `/media/ubuntu/Seagate Backup Plus Drive`, the drive used in the commands below), that's your mount point — use it below.
 - If it's **blank**, the drive isn't mounted. Open the **Files** app and click the drive in the left sidebar once (that mounts it), then run the `lsblk` line again. Or mount it from the terminal — replace `sdb1` with your drive's entry from the `NAME` column:
   ```bash
   udisksctl mount -b /dev/sdb1
@@ -181,15 +181,15 @@ Find your drive by its **SIZE** and look at the last column, `MOUNTPOINT`:
   It prints `Mounted /dev/sdb1 at /media/ubuntu/...` — the path after "at" is your mount point.
 
 > [!IMPORTANT]
-> Use the **mount point** (a path like `/media/ubuntu/MYDRIVE`), not the device name (`sdb1`). Pointing the backup at a device name fails with "No such file or directory".
+> Use the **mount point** (a path like `/media/ubuntu/Seagate Backup Plus Drive`), not the device name (`sdb1`). Pointing the backup at a device name fails with "No such file or directory".
 
 > [!IMPORTANT]
-> **If your mount point has spaces in it** — e.g. `/media/ubuntu/Seagate Backup Plus Drive` — wrap the **whole path in double quotes** in *every* command that uses it, or the command breaks. For example: `python3 mtk.py rl "/media/ubuntu/Seagate Backup Plus Drive/tonal-backup"`. The examples below use `MYDRIVE` (no spaces) for readability; add quotes if yours has spaces.
+> **The commands below are written for a mount point that contains spaces** (`/media/ubuntu/Seagate Backup Plus Drive`), so the whole path is wrapped in **double quotes** — this is required whenever a path has spaces, or the command breaks into pieces. If your own mount point has **no** spaces, the quotes do no harm; keep them or remove them, your choice. If it *does* have spaces, always quote it.
 
-Now start the backup, replacing `/media/ubuntu/MYDRIVE` with your actual mount point (don't create the `tonal-backup` folder yourself — the tool makes it):
+Now start the backup, replacing `/media/ubuntu/Seagate Backup Plus Drive` with your own mount point if it differs (don't create the `tonal-backup` folder yourself — the tool makes it):
 
 ```bash
-python3 mtk.py rl /media/ubuntu/MYDRIVE/tonal-backup
+python3 mtk.py rl "/media/ubuntu/Seagate Backup Plus Drive/tonal-backup"
 ```
 
 - The tool will print that it is **waiting for the device**. *Now* switch the Tonal **on** (arms folded in, door closed — see the warning above). Within a few seconds it catches the tablet and starts copying. The Tonal's screen stays dark; that's normal.
@@ -199,13 +199,13 @@ python3 mtk.py rl /media/ubuntu/MYDRIVE/tonal-backup
 **Verify the backup is good (please don't skip — a bad backup you trust is worse than none):**
 
 ```bash
-ls -lh /media/ubuntu/MYDRIVE/tonal-backup/boot.bin
+ls -lh "/media/ubuntu/Seagate Backup Plus Drive/tonal-backup/boot.bin"
 ```
 
 That file should exist and be **16 MB**. Then make checksums and copy the whole folder to a **second safe place** (another drive, or your normal computer):
 
 ```bash
-cd /media/ubuntu/MYDRIVE/tonal-backup
+cd "/media/ubuntu/Seagate Backup Plus Drive/tonal-backup"
 sha256sum -- *.bin > SHA256SUMS
 ```
 
@@ -220,7 +220,7 @@ You'll now make a modified copy of one startup file and write it to the tablet. 
 **2a. Make a working copy** of the `boot.bin` from your backup (never touch the original):
 
 ```bash
-cp /media/ubuntu/MYDRIVE/tonal-backup/boot.bin ~/boot.bin
+cp "/media/ubuntu/Seagate Backup Plus Drive/tonal-backup/boot.bin" ~/boot.bin
 ```
 
 **2b. Patch it.** Download the patch tool, put your copy next to it, and run it. It downloads Magisk v27.0 automatically and produces two files, `boot.patched.img` and `start.adb.sh`:
@@ -254,7 +254,7 @@ python3 mtk.py w boot ~/MagiskScripts/boot.patched.img
 > [!TIP]
 > **Your undo button, in one command.** If the Tonal ever won't start normally after flashing, just write your original back — it returns to exactly how it was:
 > ```bash
-> python3 mtk.py w boot /media/ubuntu/MYDRIVE/tonal-backup/boot.bin
+> python3 mtk.py w boot "/media/ubuntu/Seagate Backup Plus Drive/tonal-backup/boot.bin"
 > ```
 
 **2d. Close up and power on normally.** Switch the Tonal off and unplug the wall cord, unplug the USB cable from the tablet board, close and secure the service door, then plug the Tonal back in and switch it on. It should boot normally. Reconnect the USB cable between the tablet board and your computer for the next step.
