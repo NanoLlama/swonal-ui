@@ -165,16 +165,28 @@ This is the careful part. Take it one step at a time. **Nothing is permanent unt
 > **About `mtk.py`:** the commands below use `python3 mtk.py`, the backup/flash tool you installed in Phase 0. Run them from inside the `mtkclient` folder you downloaded (type `cd ~/mtkclient` first if you opened a fresh Terminal).
 
 ### Step 1 — Back up everything (your undo button)
-Plug in your **separate external drive**. First find its name by typing:
+Plug in your **separate external drive**. First find out where it's **mounted** (the folder you reach its files through):
 
 ```bash
-lsblk
+lsblk -o NAME,SIZE,LABEL,MOUNTPOINT
 ```
 
-Look for your drive in the list (by its size) and note where it's mounted — usually something like `/media/ubuntu/MYDRIVE`. Now start the backup, replacing `<your-drive-name>` with that name:
+Find your drive by its **SIZE** and look at the last column, `MOUNTPOINT`:
+
+- If it shows a path (e.g. `/media/ubuntu/MYDRIVE`), that's your mount point — use it below.
+- If it's **blank**, the drive isn't mounted. Open the **Files** app and click the drive in the left sidebar once (that mounts it), then run the `lsblk` line again. Or mount it from the terminal — replace `sdb1` with your drive's entry from the `NAME` column:
+  ```bash
+  udisksctl mount -b /dev/sdb1
+  ```
+  It prints `Mounted /dev/sdb1 at /media/ubuntu/...` — the path after "at" is your mount point.
+
+> [!IMPORTANT]
+> Use the **mount point** (a path like `/media/ubuntu/MYDRIVE`), not the device name (`sdb1`). Pointing the backup at a device name fails with "No such file or directory".
+
+Now start the backup, replacing `/media/ubuntu/MYDRIVE` with your actual mount point (don't create the `tonal-backup` folder yourself — the tool makes it):
 
 ```bash
-python3 mtk.py rl /media/ubuntu/<your-drive-name>/tonal-backup
+python3 mtk.py rl /media/ubuntu/MYDRIVE/tonal-backup
 ```
 
 - The tool will print that it is **waiting for the device**. *Now* switch the Tonal **on** (arms folded in, door closed — see the warning above). Within a few seconds it catches the tablet and starts copying. The Tonal's screen stays dark; that's normal.
@@ -184,13 +196,13 @@ python3 mtk.py rl /media/ubuntu/<your-drive-name>/tonal-backup
 **Verify the backup is good (please don't skip — a bad backup you trust is worse than none):**
 
 ```bash
-ls -lh /media/ubuntu/<your-drive-name>/tonal-backup/boot.bin
+ls -lh /media/ubuntu/MYDRIVE/tonal-backup/boot.bin
 ```
 
 That file should exist and be **16 MB**. Then make checksums and copy the whole folder to a **second safe place** (another drive, or your normal computer):
 
 ```bash
-cd /media/ubuntu/<your-drive-name>/tonal-backup
+cd /media/ubuntu/MYDRIVE/tonal-backup
 sha256sum -- *.bin > SHA256SUMS
 ```
 
@@ -205,7 +217,7 @@ You'll now make a modified copy of one startup file and write it to the tablet. 
 **2a. Make a working copy** of the `boot.bin` from your backup (never touch the original):
 
 ```bash
-cp /media/ubuntu/<your-drive-name>/tonal-backup/boot.bin ~/boot.bin
+cp /media/ubuntu/MYDRIVE/tonal-backup/boot.bin ~/boot.bin
 ```
 
 **2b. Patch it.** Download the patch tool, put your copy next to it, and run it. It downloads Magisk v27.0 automatically and produces two files, `boot.patched.img` and `start.adb.sh`:
@@ -239,7 +251,7 @@ python3 mtk.py w boot ~/MagiskScripts/boot.patched.img
 > [!TIP]
 > **Your undo button, in one command.** If the Tonal ever won't start normally after flashing, just write your original back — it returns to exactly how it was:
 > ```bash
-> python3 mtk.py w boot /media/ubuntu/<your-drive-name>/tonal-backup/boot.bin
+> python3 mtk.py w boot /media/ubuntu/MYDRIVE/tonal-backup/boot.bin
 > ```
 
 **2d. Close up and power on normally.** Switch the Tonal off and unplug the wall cord, unplug the USB cable from the tablet board, close and secure the service door, then plug the Tonal back in and switch it on. It should boot normally. Reconnect the USB cable between the tablet board and your computer for the next step.
