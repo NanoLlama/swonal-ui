@@ -122,19 +122,18 @@ sudo apt install -y git python3-pip libusb-1.0-0
 ```
 
 ```bash
-git clone https://github.com/bkerler/mtkclient
+git clone https://github.com/bkerler/mtkclient --recursive
 cd mtkclient
 sudo pip install -r requirements.txt --break-system-packages
-sudo python3 setup.py install
 ```
+
+(There's no separate "install" step — you'll run the tool straight from this folder with `python3 mtk.py`.) Then install the rules that let your laptop see the Tonal, and switch off a background program that would otherwise grab the connection:
 
 ```bash
 sudo cp mtkclient/Setup/Linux/*.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules && sudo udevadm trigger
 sudo systemctl stop ModemManager 2>/dev/null || sudo pkill -f ModemManager
 ```
-
-That last block installs the rules that let your laptop see the Tonal, and switches off a background program that would otherwise interfere.
 
 > [!IMPORTANT]
 > A "Try Ubuntu" stick **forgets everything when you restart it.** That's fine, but it means: (1) keep your Tonal **backup on the separate external drive**, never on this stick, and (2) if you have to restart, you'll redo step B4. To avoid that, you can make a "persistent" stick with a tool called **Rufus** (Windows) or **Ventoy** — optional, see the [RUNBOOK flashing-machine notes](../RUNBOOK-Tonal%20V1%20Rooting%20&%20On-Device%20Setup%20Guide.md#choosing-your-flashing-machine-x86-pc-vs-raspberry-pi-live-usb).
