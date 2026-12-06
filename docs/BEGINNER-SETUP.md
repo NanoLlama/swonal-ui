@@ -183,6 +183,9 @@ Find your drive by its **SIZE** and look at the last column, `MOUNTPOINT`:
 > [!IMPORTANT]
 > Use the **mount point** (a path like `/media/ubuntu/MYDRIVE`), not the device name (`sdb1`). Pointing the backup at a device name fails with "No such file or directory".
 
+> [!IMPORTANT]
+> **If your mount point has spaces in it** — e.g. `/media/ubuntu/Seagate Backup Plus Drive` — wrap the **whole path in double quotes** in *every* command that uses it, or the command breaks. For example: `python3 mtk.py rl "/media/ubuntu/Seagate Backup Plus Drive/tonal-backup"`. The examples below use `MYDRIVE` (no spaces) for readability; add quotes if yours has spaces.
+
 Now start the backup, replacing `/media/ubuntu/MYDRIVE` with your actual mount point (don't create the `tonal-backup` folder yourself — the tool makes it):
 
 ```bash
