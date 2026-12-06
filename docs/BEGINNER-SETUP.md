@@ -286,7 +286,8 @@ bash start.adb.sh
    ```bash
    adb shell su -c id
    ```
-   Tap **Grant** on the prompt that appears on the Tonal. (If the prompt won't respond to taps, open *Magisk → Settings → Superuser* and turn **Tapjacking protection** off, grant, then turn it back on.)
+   Tap **Grant** on the prompt that appears on the Tonal (it auto-denies after a few seconds, so be ready). If the prompt won't respond to taps, open *Magisk → Settings → Superuser*, turn **Tapjacking protection** off, grant, then turn it back on.
+   - **If you instead get `denied by superuser`:** a deny was saved (you tapped Deny, or the prompt timed out). Open Magisk on the Tonal (`adb shell monkey -p com.topjohnwu.magisk -c android.intent.category.LAUNCHER 1`), go to the **Superuser** tab (shield icon), find the **Shell** entry, and turn its toggle **on**. Then re-run the command. (Reaching the screen is easiest via `./scripts/scrcpy.sh` — `sudo apt install -y scrcpy`.)
 
 **3b. Turn on Wi-Fi access** so you no longer need the cable:
 
