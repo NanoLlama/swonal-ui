@@ -89,7 +89,7 @@ Gather these before you start. Links and exact model suggestions are in the [RUN
 You need a computer running **Linux** to do the rooting. Don't worry — you do not have to erase your normal computer. Pick the path that matches what you have.
 
 ### Path A — You have a Raspberry Pi (recommended, simplest)
-Install **Raspberry Pi OS** using the official **Raspberry Pi Imager** (download it on any computer, it walks you through it with pictures). When the Pi boots to a desktop, you're ready — skip to Phase 1.
+Install **Raspberry Pi OS** using the official **Raspberry Pi Imager** (download it on any computer, it walks you through it with pictures). When the Pi boots to a desktop, open its Terminal and run the tool-install commands in **step B4 below** — they're identical on the Pi, so just skip the Ubuntu-only boot-USB steps B1–B3. Then go to Phase 1.
 
 > [!NOTE]
 > If you have a Raspberry Pi **5** specifically, you'll do a small "4 KB page-size" fix right before the patching step (it's spelled out in Phase 2, Step 2b), or one tool will crash.
@@ -114,12 +114,14 @@ You'll start the laptop from a USB stick running Ubuntu Linux, just for the setu
 > [!TIP]
 > If the USB stick doesn't appear in the boot menu, restart, enter "BIOS/Setup" (often **F2** or **Del** at startup), find **Secure Boot**, turn it **off**, save, and try again.
 
-**B4. Open a Terminal and install the tools.** In Ubuntu, press the **Super key** (the Windows/⌘ key) and type `terminal`, then open it. Paste these lines **one block at a time** (copy, paste, press Enter, wait for it to finish):
+**B4. Open a Terminal and install the tools.** Open a Terminal (on Ubuntu, press the **Super key** — the Windows/⌘ key — and type `terminal`; on Raspberry Pi OS, click the terminal icon in the top bar). Paste these lines **one block at a time** (copy, paste, press Enter, wait for it to finish):
 
 ```bash
 sudo apt update
-sudo apt install -y git python3-pip libusb-1.0-0
+sudo apt install -y git python3-pip libusb-1.0-0 android-tools-adb
 ```
+
+(That installs `git`, Python's package tool, a USB library, and **`adb`** — the Android tool you'll use from Phase 2, Step 3 onward to talk to the tablet. If `android-tools-adb` isn't found, try `sudo apt install -y adb` instead.)
 
 ```bash
 git clone https://github.com/bkerler/mtkclient --recursive
@@ -369,6 +371,7 @@ Don't worry — almost everything here is recoverable, because you have your bac
 |---|---|
 | The tablet won't start after flashing | Flash your original back with the undo command in **Phase 2, Step 2c tip**. The Tonal returns to exactly how it was. |
 | The laptop can't "see" the Tonal over USB | Check it's a **data** cable (not power-only), try another USB port, and make sure you ran the `ModemManager` line in Phase 0 B4. |
+| `adb: command not found` (e.g. from `start.adb.sh`) | `adb` isn't installed. Run `sudo apt install -y android-tools-adb` (or `sudo apt install -y adb`), then re-run the command. |
 | The backup command fails or fills up | You pointed it at the small boot stick instead of the big external drive. Re-run it aimed at the external drive. |
 | `uid=0(root)` didn't appear | Use the **"finish by hand"** steps in Phase 2, Step 3a (allow USB debugging, install Magisk, grant the prompt). |
 | The Swonal app didn't appear after install | Wait a minute, then re-run the install command; double-check the IP address is right. |
