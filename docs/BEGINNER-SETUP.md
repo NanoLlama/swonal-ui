@@ -273,11 +273,15 @@ bash start.adb.sh
 
 **If the Tonal still boots into the normal Tonal app** (or you used the phone-patch route), authorize by hand instead:
 1. Switch the Tonal off and on once more. On this boot the tablet shows **"Allow USB debugging?"** — tick **Always allow from this computer** and tap OK.
-2. Install the Magisk app and finish its setup:
+2. Install the Magisk app:
    ```bash
    adb install ~/MagiskScripts/Magisk-v27.0.apk
    ```
-   Open Magisk on the Tonal and accept its "additional setup" (it reboots).
+   The Tonal has no normal app drawer (it's a kiosk), so **open Magisk from your computer** instead of hunting for an icon:
+   ```bash
+   adb shell monkey -p com.topjohnwu.magisk -c android.intent.category.LAUNCHER 1
+   ```
+   Magisk appears on the Tonal's screen with a popup like **"Requires additional setup to finish installing."** Tap **OK** on the Tonal's touchscreen; Magisk finishes and **reboots the Tonal by itself** (wait 1–2 minutes). If the screen is hard to reach, mirror it to your computer with `./scripts/scrcpy.sh` (needs `sudo apt install -y scrcpy`).
 3. Confirm you have full access:
    ```bash
    adb shell su -c id
