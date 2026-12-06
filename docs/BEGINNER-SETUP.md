@@ -130,7 +130,7 @@ sudo pip install -r requirements.txt --break-system-packages
 (There's no separate "install" step — you'll run the tool straight from this folder with `python3 mtk.py`.) Then install the rules that let your laptop see the Tonal, and switch off a background program that would otherwise grab the connection:
 
 ```bash
-sudo cp mtkclient/Setup/Linux/*.rules /etc/udev/rules.d/
+sudo cp Setup/Linux/*.rules /etc/udev/rules.d/
 sudo udevadm control --reload-rules && sudo udevadm trigger
 sudo systemctl stop ModemManager 2>/dev/null || sudo pkill -f ModemManager
 ```
